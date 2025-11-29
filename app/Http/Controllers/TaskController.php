@@ -5,78 +5,97 @@ namespace App\Http\Controllers;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Gate;
 
 class TaskController extends Controller
 {
-    /**
-     * Show list of tasks for current user (optional, for debugging).
-     */
     public function index()
     {
-        $user  = Auth::user();
+        $tasks = Task::with(['assigner', 'assignees'])
+            ->latest()
+            ->get();
 
-        // Tasks assigned by me
-        $assigned = $user->tasksAssigned()->with('assignee')->latest()->get();
+        $employees = User::whereIn('role', [
+                User::ROLE_NORMAL_EMPLOYEE,
+                User::ROLE_VISITOR,
+                User::ROLE_ACCOUNTING,
+                User::ROLE_HR,
+                User::ROLE_EXECUTIVES,
+                User::ROLE_PROJECT_MANAGER,
+            ])
+            ->orderBy('name')
+            ->get();
 
-        // Tasks assigned to me
-        $received = $user->tasksReceived()->with('assigner')->latest()->get();
-
-        return view('tasks.index', compact('user', 'assigned', 'received'));
+        return view('tasks.index', compact('tasks', 'employees'));
     }
 
-    /**
-     * Store a new task.
-     */
-    public function store(Request $request)
+     public function store(Request $request)
     {
-        $request->validate([
-            'title'       => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'assigned_to' => 'required|exists:users,id',
-            'due_date'    => 'nullable|date',
+        // Validation
+        $data = $request->validate([
+            'title'         => ['required', 'string', 'max:255'],
+            'description'   => ['nullable', 'string'],
+            'assigned_to'   => ['required', 'array', 'min:1'],      // multiple
+            'assigned_to.*' => ['exists:users,id'],
+            'due_date'      => ['nullable', 'date'],
+            'priority'      => ['required', 'in:normal,high,urgent,very_urgent'],
         ]);
 
-        $currentUser = Auth::user();
-        $targetUser  = User::findOrFail($request->assigned_to);
+        // Gamitin ang unang napiling employee bilang "main" assignee
+        $primaryAssigneeId = $data['assigned_to'][0] ?? null;
 
-        // check Gate rules
-        if (Gate::denies('assign-task-to', $targetUser)) {
-            abort(403, 'You are not allowed to assign tasks to this user.');
-        }
-
-        Task::create([
-            'title'       => $request->title,
-            'description' => $request->description,
-            'assigned_by' => $currentUser->id,
-            'assigned_to' => $targetUser->id,
-            'due_date'    => $request->due_date,
+        $task = Task::create([
+            'title'       => $data['title'],
+            'description' => $data['description'] ?? null,
+            'assigned_by' => auth()->id(),
+            'assigned_to' => $primaryAssigneeId,   // ← IMPORTANT: para hindi mag-error yung column
+            'progress'    => 0,
+            'status'      => 'pending',
+            'priority'    => $data['priority'],
+            'due_date'    => $data['due_date'] ?? null,
         ]);
 
-        return back()->with('success', 'Task created successfully.');
+        // Attach multiple assignees to pivot (many-to-many)
+        $task->assignees()->sync($data['assigned_to']);
+
+        return redirect()
+            ->route('tasks.index')
+            ->with('success', 'Task created successfully.');
     }
 
-    /**
-     * Update task progress (slider / checkbox progress).
-     */
-    public function updateProgress(Request $request, Task $task)
+    public function update(Request $request, Task $task)
     {
-        $request->validate([
-            'progress' => 'required|integer|min:0|max:100',
+        $data = $request->validate([
+            'title'          => ['required', 'string', 'max:255'],
+            'description'    => ['nullable', 'string'],
+            'assigned_to'    => ['required', 'array', 'min:1'],
+            'assigned_to.*'  => ['exists:users,id'],
+            'due_date'       => ['nullable', 'date'],
+            'priority'       => ['required', 'in:normal,high,urgent,very_urgent'],
+            'status'         => ['required', 'in:pending,in_progress,completed'],
         ]);
 
-        $user = Auth::user();
+        $task->update([
+            'title'       => $data['title'],
+            'description' => $data['description'] ?? null,
+            'priority'    => $data['priority'],
+            'status'      => $data['status'],
+            'due_date'    => $data['due_date'] ?? null,
+        ]);
 
-        // Only assignee or assigner can update
-        if ($user->id !== $task->assigned_to && $user->id !== $task->assigned_by) {
-            abort(403, 'You cannot update this task.');
-        }
+        // Update assignees (forward / reassign multiple)
+        $task->assignees()->sync($data['assigned_to']);
 
-        $task->progress = $request->progress;
-        $task->status   = $request->progress == 100 ? 'completed' : 'in_progress';
-        $task->save();
+        return redirect()
+            ->route('tasks.index')
+            ->with('success', 'Task updated successfully.');
+    }
 
-        return back()->with('success', 'Task updated.');
+    public function destroy(Task $task)
+    {
+        $task->delete();
+
+        return redirect()
+            ->route('tasks.index')
+            ->with('success', 'Task deleted successfully.');
     }
 }

@@ -6,6 +6,7 @@
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
     <title>Document</title>
     <link href="{{ asset('assets/css/app.min.css') }}" rel="stylesheet" type="text/css">
+       <link href="{{ asset('assets/libs/nice-select2/css/nice-select2.css') }}" rel="stylesheet" type="text/css">
 
 <!-- Icons css -->
 <link href="{{ asset('assets/css/icons.min.css') }}" rel="stylesheet" type="text/css">

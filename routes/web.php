@@ -5,6 +5,8 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\AdminUserController;
 use Illuminate\Support\Facades\Route;
 use App\Models\User;
+use App\Http\Controllers\TaskController;
+
 
 // Public welcome page (pwede mo palitan ng landing page mo)
 Route::get('/', function () {
@@ -23,6 +25,15 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
+// AUTH ROLE MIDDLEWARE FOR GIVING TASK
+
+
+Route::middleware(['auth', 'role:ADMIN,EXECUTIVES,PROJECT_MANAGER'])->group(function () {
+    Route::get('/tasks', [TaskController::class, 'index'])->name('tasks.index');
+    Route::post('/tasks', [TaskController::class, 'store'])->name('tasks.store');
+    Route::put('/tasks/{task}', [TaskController::class, 'update'])->name('tasks.update');
+    Route::delete('/tasks/{task}', [TaskController::class, 'destroy'])->name('tasks.destroy');
+});
 // ADMIN-ONLY ROUTES
 Route::middleware(['auth', 'role:' . User::ROLE_ADMIN])->group(function () {
 

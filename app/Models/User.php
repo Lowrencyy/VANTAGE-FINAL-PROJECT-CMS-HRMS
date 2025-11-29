@@ -6,8 +6,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
-
 use App\Models\Task;
+
 
 class User extends Authenticatable
 {
@@ -84,10 +84,18 @@ class User extends Authenticatable
     |--------------------------------------------------------------------------
     */
 
+        // Tasks na naka-assign sa user na ito (via pivot task_user)
+    public function tasksAsAssignee()
+    {
+        return $this->belongsToMany(Task::class, 'task_user', 'user_id', 'task_id')
+                    ->withTimestamps();
+    }
+
+
     // Tasks na ikaw ang nag-assign
     public function tasksAssigned()
     {
-        return $this->hasMany(Task::class, 'assigned_by');
+        return $this->belongsToMany(Task::class, 'task_user')->withTimestamps();
     }
 
     // Tasks na naka-assign sa user na ito

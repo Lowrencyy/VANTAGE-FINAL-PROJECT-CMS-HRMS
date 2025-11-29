@@ -100,7 +100,18 @@
             @endif
 
             {{-- ================== PROJECT MANAGER MENU ================== --}}
-            @if ($role === User::ROLE_PROJECT_MANAGER)
+         
+
+                <li class="menu-title">Projects</li>
+
+                <li class="menu-item">
+                    <a href="/dashboard" class="menu-link">
+                        <span class="menu-icon"><i class="mgc_task_2_line"></i></span>
+                        <span class="menu-text">Employee Dashboard</span>
+                    </a>
+                </li>
+
+                   @if ($role === User::ROLE_PROJECT_MANAGER)
                 <li class="menu-title">Menu</li>
 
                 <li class="menu-item">
@@ -110,14 +121,21 @@
                     </a>
                 </li>
 
-                <li class="menu-title">Projects</li>
+                @if (auth()->check() && auth()->user()->hasAnyRole([
+                User::ROLE_ADMIN,
+                User::ROLE_EXECUTIVES,
+                User::ROLE_PROJECT_MANAGER,
+                ]))
 
-                <li class="menu-item">
-                    <a href="#" class="menu-link">
-                        <span class="menu-icon"><i class="mgc_task_2_line"></i></span>
-                        <span class="menu-text">Kanban Board</span>
+                   <li class="menu-item">
+                    <a href="{{ route('tasks.index') }}" class="menu-link">
+                        <span class="menu-icon"><i class="mgc_home_3_line"></i></span>
+                        <span class="menu-text">Assign Task</span>
                     </a>
                 </li>
+
+
+                @endif
 
                 <li class="menu-item">
                     <a href="#" class="menu-link">

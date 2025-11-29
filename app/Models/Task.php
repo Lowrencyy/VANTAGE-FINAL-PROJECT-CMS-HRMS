@@ -16,11 +16,15 @@ class Task extends Model
         'assigned_to',
         'progress',
         'status',
+        'priority',
         'due_date',
     ];
 
+    // IMPORTANT: para maging Carbon instance ang due_date
     protected $casts = [
-        'due_date' => 'date',
+        'due_date'   => 'date',      // or 'datetime'
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
     ];
 
     public function assigner()
@@ -31,5 +35,11 @@ class Task extends Model
     public function assignee()
     {
         return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    public function assignees()
+    {
+        return $this->belongsToMany(User::class, 'task_user', 'task_id', 'user_id')
+                    ->withTimestamps();
     }
 }
